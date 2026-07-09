@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz — Introdução ao Rancher</title>
+<style>
+  :root{
+    --bg: #171d24;
+    --panel: #1f2833;
+    --panel-2: #26313e;
+    --line: #34424f;
+    --ink: #e9edf1;
+    --ink-dim: #9fb0bd;
+    --amber: #e0a339;
+    --amber-dim: #c68a26;
+    --green: #4caf7d;
+    --red: #d9695f;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(circle at 20% -10%, #202a34 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display:flex;
+    justify-content:center;
+    padding: 32px 16px 64px;
+  }
+  .wrap{
+    width:100%;
+    max-width: 640px;
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin-bottom: 4px;
+  }
+  .brand .tag{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+    border: 1px solid var(--amber-dim);
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  h1{
+    font-size: 26px;
+    margin: 6px 0 2px;
+    letter-spacing: -0.01em;
+  }
+  .sub{
+    color: var(--ink-dim);
+    font-size: 14.5px;
+    margin-bottom: 26px;
+  }
+
+  /* progress rail */
+  .rail{
+    display:flex;
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+  .rail .seg{
+    flex:1;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--panel-2);
+    overflow:hidden;
+    position:relative;
+  }
+  .rail .seg.done{ background: var(--amber); }
+  .rail .seg.current{ background: var(--panel-2); }
+  .rail .seg.current::after{
+    content:'';
+    position:absolute; inset:0;
+    background: var(--ink-dim);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:.25;} 50%{opacity:.65;} }
+
+  .card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 26px 24px 22px;
+    position: relative;
+    overflow:hidden;
+  }
+  .qnum{
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--amber);
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .qtext{
+    font-size: 18.5px;
+    line-height: 1.45;
+    margin-bottom: 20px;
+    font-weight: 600;
+  }
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap: 10px;
+  }
+  .opt{
+    text-align:left;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 13px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor:pointer;
+    display:flex;
+    gap: 10px;
+    align-items:flex-start;
+    transition: border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .opt:hover:not(:disabled){
+    border-color: var(--amber-dim);
+  }
+  .opt:active:not(:disabled){ transform: scale(0.995); }
+  .opt .bullet{
+    font-family: var(--mono);
+    color: var(--ink-dim);
+    font-size: 13px;
+    flex-shrink:0;
+    margin-top:1px;
+  }
+  .opt:disabled{ cursor: default; }
+  .opt.correct{
+    border-color: var(--green);
+    background: rgba(76,175,125,0.12);
+  }
+  .opt.correct .bullet{ color: var(--green); }
+  .opt.wrong{
+    border-color: var(--red);
+    background: rgba(217,105,95,0.10);
+  }
+  .opt.wrong .bullet{ color: var(--red); }
+  .opt.muted{ opacity: 0.45; }
+
+  .explain{
+    margin-top: 18px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    display:none;
+  }
+  .explain.show{ display:block; animation: fade .25s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(-4px);} to{opacity:1; transform:translateY(0);} }
+  .explain .label{
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    margin-bottom: 6px;
+    display:block;
+  }
+  .explain.ok .label{ color: var(--green); }
+  .explain.bad .label{ color: var(--red); }
+
+  .footer-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top: 22px;
+  }
+  .score{
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink-dim);
+  }
+  .score b{ color: var(--amber); }
+  .next{
+    background: var(--amber);
+    color: #1a1408;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    display:none;
+  }
+  .next.show{ display:inline-block; }
+  .next:hover{ background: #eab35a; }
+
+  /* result screen */
+  .result{
+    text-align:center;
+    padding: 10px 4px 6px;
+  }
+  .result .big{
+    font-size: 46px;
+    font-weight: 800;
+    color: var(--amber);
+    margin-bottom: 6px;
+  }
+  .result .msg{
+    color: var(--ink-dim);
+    font-size: 15px;
+    margin-bottom: 22px;
+    line-height:1.5;
+  }
+  .retry{
+    background: transparent;
+    border: 1px solid var(--amber-dim);
+    color: var(--amber);
+    padding: 10px 18px;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor:pointer;
+    font-size: 14px;
+  }
+  .retry:hover{ background: rgba(224,163,57,0.1); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="tag">Aula 1 · quiz</span></div>
+  <h1>Introdução ao Rancher</h1>
+  <div class="sub">10 perguntas de múltipla escolha. Responda uma de cada vez — a explicação aparece assim que você escolher.</div>
+
+  <div class="rail" id="rail"></div>
+
+  <div class="card" id="card"></div>
+
+  <div class="footer-row">
+    <div class="score">Acertos: <b id="scoreVal">0</b> / <span id="scoreTotal">10</span></div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {
+    q: "De forma geral, qual é a função principal do Rancher?",
+    options: [
+      "Substituir o Kubernetes por um sistema mais simples",
+      "Gerenciar e centralizar a administração de múltiplos clusters Kubernetes",
+      "Compilar código de aplicações antes de virarem imagens Docker",
+      "Servir apenas como um banco de dados para aplicações em contêiner"
+    ],
+    correct: 1,
+    explain: "O Rancher não substitui o Kubernetes — ele funciona como uma camada de gerenciamento por cima dele, dando uma interface única para criar, importar e administrar vários clusters ao mesmo tempo, estejam eles na nuvem ou em servidores próprios."
+  },
+  {
+    q: "Em um cluster Kubernetes, o que é um 'node'?",
+    options: [
+      "Um arquivo de configuração de rede",
+      "Uma máquina (física ou virtual) que faz parte do cluster",
+      "Um tipo de permissão de usuário",
+      "O nome dado ao painel do Rancher"
+    ],
+    correct: 1,
+    explain: "Node é cada máquina dentro do cluster — pode ser um servidor físico ou uma máquina virtual. Alguns nodes coordenam o cluster (control plane) e outros efetivamente rodam as aplicações (workers)."
+  },
+  {
+    q: "Qual é a menor unidade que o Kubernetes gerencia diretamente?",
+    options: [
+      "O namespace",
+      "O node",
+      "O pod",
+      "O projeto"
+    ],
+    correct: 2,
+    explain: "O pod é a menor unidade gerenciável do Kubernetes. Normalmente ele contém um contêiner (às vezes mais de um, quando faz sentido rodarem juntos), e é a partir dele que a aplicação de fato roda dentro de um node."
+  },
+  {
+    q: "Para que serve um namespace dentro de um cluster?",
+    options: [
+      "Para aumentar a velocidade da rede entre os nodes",
+      "Para dividir o cluster em áreas isoladas, separando times ou ambientes diferentes",
+      "Para armazenar backups automáticos do cluster",
+      "Para definir qual versão do Kubernetes está instalada"
+    ],
+    correct: 1,
+    explain: "O namespace funciona como uma 'gaveta' dentro do cluster. Times ou ambientes diferentes (como desenvolvimento e produção) costumam usar namespaces separados para não interferirem no trabalho um do outro, mesmo compartilhando a mesma infraestrutura física."
+  },
+  {
+    q: "O que é o RKE, mencionado como parte do Rancher?",
+    options: [
+      "Um protocolo de segurança para senhas de usuários",
+      "A distribuição de Kubernetes própria do Rancher, usada para criar clusters",
+      "Uma ferramenta de edição de imagens Docker",
+      "Um tipo de armazenamento em nuvem"
+    ],
+    correct: 1,
+    explain: "RKE (Rancher Kubernetes Engine) é a distribuição de Kubernetes desenvolvida pelo próprio Rancher. Quando você usa o assistente do Rancher para criar um cluster do zero, é o RKE que cuida da instalação do Kubernetes nas máquinas escolhidas."
+  },
+  {
+    q: "O que é um 'Projeto' (Project) no Rancher?",
+    options: [
+      "Um conceito nativo do Kubernetes, presente em qualquer instalação",
+      "Um agrupamento de namespaces criado pelo Rancher para facilitar a organização de permissões",
+      "O nome técnico de um pod em execução",
+      "Um tipo de alerta de monitoramento"
+    ],
+    correct: 1,
+    explain: "Projeto é um conceito específico do Rancher, não do Kubernetes puro. Ele agrupa um ou mais namespaces para facilitar a organização — por exemplo, dando a um time acesso a todos os namespaces de um projeto de uma só vez, em vez de configurar cada namespace separadamente."
+  },
+  {
+    q: "O catálogo 'Apps & Marketplace' do Rancher usa qual tecnologia por trás dos panos para instalar aplicações?",
+    options: [
+      "Docker Compose",
+      "Helm",
+      "Terraform",
+      "Ansible"
+    ],
+    correct: 1,
+    explain: "O Apps & Marketplace se apoia no Helm, o gerenciador de pacotes padrão do ecossistema Kubernetes. Assim como o apt instala pacotes no Ubuntu, o Helm instala 'charts' — pacotes prontos de aplicações inteiras — dentro de um cluster."
+  },
+  {
+    q: "O que o RBAC do Rancher permite fazer?",
+    options: [
+      "Aumentar automaticamente os recursos de um cluster quando o tráfego sobe",
+      "Controlar, de forma granular, quem pode fazer o quê em cada cluster ou projeto",
+      "Fazer backup automático dos dados de todos os pods",
+      "Converter contêineres Docker em máquinas virtuais"
+    ],
+    correct: 1,
+    explain: "RBAC significa 'controle de acesso baseado em papéis'. Com ele, o Rancher permite definir papéis (como 'somente leitura' ou 'administrador') e atribuí-los a usuários ou grupos, podendo variar o nível de acesso entre diferentes clusters ou projetos."
+  },
+  {
+    q: "Se uma empresa já tem um cluster Kubernetes rodando no Google Cloud (GKE) e quer passar a gerenciá-lo pelo Rancher, o que ela deve fazer?",
+    options: [
+      "Recriar o cluster do zero usando o RKE",
+      "Importar o cluster existente para o Rancher",
+      "Migrar todos os dados manualmente para um novo namespace",
+      "Não é possível gerenciar clusters de provedores externos pelo Rancher"
+    ],
+    correct: 1,
+    explain: "O Rancher permite importar clusters já existentes, não importa onde estejam rodando (GKE, EKS, AKS, on-premises, etc.). Isso significa que ele passa a ser exibido e gerenciado junto com os outros clusters, sem precisar ser recriado."
+  },
+  {
+    q: "O monitoramento integrado do Rancher é baseado em qual ferramenta?",
+    options: [
+      "Prometheus",
+      "Wireshark",
+      "Jenkins",
+      "Postman"
+    ],
+    correct: 0,
+    explain: "O Rancher integra monitoramento nativo baseado no Prometheus, permitindo visualizar uso de CPU e memória por cluster, node ou workload, além de configurar alertas antes que um problema afete os usuários finais."
+  }
+];
+
+let current = 0;
+let score = 0;
+let answered = false;
+
+const rail = document.getElementById('rail');
+const card = document.getElementById('card');
+const scoreVal = document.getElementById('scoreVal');
+const scoreTotal = document.getElementById('scoreTotal');
+scoreTotal.textContent = QUESTIONS.length;
+
+function buildRail(){
+  rail.innerHTML = '';
+  QUESTIONS.forEach((_, i) => {
+    const seg = document.createElement('div');
+    seg.className = 'seg' + (i < current ? ' done' : (i === current ? ' current' : ''));
+    rail.appendChild(seg);
+  });
+}
+
+function letter(i){ return String.fromCharCode(97 + i); }
+
+function renderQuestion(){
+  answered = false;
+  buildRail();
+  const data = QUESTIONS[current];
+  card.innerHTML = `
+    <div class="qnum">Pergunta ${current + 1} de ${QUESTIONS.length}</div>
+    <div class="qtext">${data.q}</div>
+    <div class="options" id="options"></div>
+    <div class="explain" id="explain"></div>
+    <div class="footer-row">
+      <span></span>
+      <button class="next" id="nextBtn">${current === QUESTIONS.length - 1 ? 'Ver resultado' : 'Próxima pergunta'}</button>
+    </div>
+  `;
+  const optionsWrap = document.getElementById('options');
+  data.options.forEach((optText, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = `<span class="bullet">${letter(i)})</span><span>${optText}</span>`;
+    btn.addEventListener('click', () => selectOption(i));
+    optionsWrap.appendChild(btn);
+  });
+  document.getElementById('nextBtn').addEventListener('click', nextQuestion);
+}
+
+function selectOption(i){
+  if (answered) return;
+  answered = true;
+  const data = QUESTIONS[current];
+  const opts = document.querySelectorAll('#options .opt');
+  opts.forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx === data.correct){
+      btn.classList.add('correct');
+    } else if (idx === i){
+      btn.classList.add('wrong');
+    } else {
+      btn.classList.add('muted');
+    }
+  });
+
+  const isCorrect = i === data.correct;
+  if (isCorrect) score++;
+  scoreVal.textContent = score;
+
+  const explainBox = document.getElementById('explain');
+  explainBox.classList.add('show', isCorrect ? 'ok' : 'bad');
+  explainBox.innerHTML = `<span class="label">${isCorrect ? 'Certo' : 'Não é essa'}</span>${data.explain}`;
+
+  document.getElementById('nextBtn').classList.add('show');
+}
+
+function nextQuestion(){
+  if (current < QUESTIONS.length - 1){
+    current++;
+    renderQuestion();
+  } else {
+    renderResult();
+  }
+}
+
+function renderResult(){
+  current = QUESTIONS.length;
+  buildRail();
+  document.querySelectorAll('#rail .seg').forEach(s => { s.className = 'seg done'; });
+  const pct = Math.round((score / QUESTIONS.length) * 100);
+  let msg;
+  if (pct === 100) msg = "Domínio completo dos conceitos básicos do Rancher. Pronto para colocar a mão na massa.";
+  else if (pct >= 70) msg = "Boa! Os conceitos principais estão consolidados — vale revisar os pontos que passaram batido.";
+  else if (pct >= 40) msg = "Um bom começo. Vale reler a aula com calma antes de seguir para a prática.";
+  else msg = "Sem problema — releia a aula com calma. Os conceitos ficam mais claros na segunda passada.";
+
+  card.innerHTML = `
+    <div class="result">
+      <div class="big">${score} / ${QUESTIONS.length}</div>
+      <div class="msg">${msg}</div>
+      <button class="retry" id="retryBtn">Refazer o quiz</button>
+    </div>
+  `;
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    current = 0; score = 0; scoreVal.textContent = 0;
+    renderQuestion();
+  });
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
